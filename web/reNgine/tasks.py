@@ -480,8 +480,12 @@ def subdomain_discovery(
 
 			elif tool == 'ctfr':
 				results_file = self.results_dir + '/subdomains_ctfr.txt'
-				cmd = f'python3 /usr/src/github/ctfr/ctfr.py -d {host} -o {results_file}'
-				cmd_extract = f"cat {results_file} | sed 's/\*.//g' | tail -n +12 | uniq | sort > {results_file}"
+				# cmd = f'python3 /usr/src/github/ctfr/ctfr.py -d {host} -o {results_file}'
+				# cmd_extract = f"cat {results_file} | sed 's/\*.//g' | tail -n +12 | uniq | sort > {results_file}"
+				temp_results_file = self.results_dir + '/subdomains_ctfr_tmp.txt'
+				cmd = f'python3 /usr/src/github/ctfr/ctfr.py -d {host} -o {temp_results_file}'
+				cmd_extract = f"cat {temp_results_file} | sed 's/\*.//g' | sort -u | tee {results_file} && rm -f {temp_results_file}"
+
 				cmd += f' && {cmd_extract}'
 
 			elif tool == 'tlsx':
@@ -1649,7 +1653,7 @@ def dir_file_fuzz(self, ctx={}, description=None):
 	auto_calibration = config.get(AUTO_CALIBRATION, True)
 	enable_http_crawl = config.get(ENABLE_HTTP_CRAWL, DEFAULT_ENABLE_HTTP_CRAWL)
 	rate_limit = config.get(RATE_LIMIT) or self.yaml_configuration.get(RATE_LIMIT, DEFAULT_RATE_LIMIT)
-	extensions = config.get(EXTENSIONS, DEFAULT_DIR_FILE_FUZZ_EXTENSIONS)
+	extensions = config.get(EXTENSIONS, [])
 	# prepend . on extensions
 	extensions = [ext if ext.startswith('.') else '.' + ext for ext in extensions]
 	extensions_str = ','.join(map(str, extensions))
@@ -1681,7 +1685,7 @@ def dir_file_fuzz(self, ctx={}, description=None):
 	cmd += ' -fr' if follow_redirect else ''
 	cmd += ' -ac' if auto_calibration else ''
 	cmd += f' -mc {mc}' if mc else ''
-	formatted_headers = ' '.join(f'-H "{header}"' for header in custom_headers)
+	formatted_headers = ' '.join(f' -H "{header}"' for header in custom_headers)
 	if formatted_headers:
 		cmd += formatted_headers
 
@@ -1879,7 +1883,7 @@ def fetch_url(self, urls=[], ctx={}, description=None):
 		cmd_map['katana'] += f' -c {threads}'
 	if custom_headers:
 		# gau, waybackurls does not support custom headers
-		formatted_headers = ' '.join(f'-H "{header}"' for header in custom_headers)
+		formatted_headers = ' '.join(f' -H "{header}"' for header in custom_headers)
 		cmd_map['gospider'] += formatted_headers
 		cmd_map['hakrawler'] += ';;'.join(header for header in custom_headers)
 		cmd_map['katana'] += formatted_headers
@@ -2481,7 +2485,7 @@ def nuclei_scan(self, urls=[], ctx={}, description=None):
 	cmd = 'nuclei -j'
 	cmd += ' -config /root/.config/nuclei/config.yaml' if use_nuclei_conf else ''
 	cmd += f' -irr'
-	formatted_headers = ' '.join(f'-H "{header}"' for header in custom_headers)
+	formatted_headers = ' '.join(f' -H "{header}"' for header in custom_headers)
 	if formatted_headers:
 		cmd += formatted_headers
 	cmd += f' -l {input_path}'
@@ -2567,6 +2571,7 @@ def dalfox_xss_scan(self, urls=[], ctx={}, description=None):
 	send_status = notif.send_scan_status_notif if notif else False
 
 	# command builder
+	dalfox_custom_payload = '/usr/src/wordlist/dalfox-xss-payloads.txt'
 	cmd = 'dalfox --silence --no-color --no-spinner'
 	cmd += f' --only-poc r '
 	cmd += f' --ignore-return 302,404,403'
@@ -2577,11 +2582,12 @@ def dalfox_xss_scan(self, urls=[], ctx={}, description=None):
 	cmd += f' -b {blind_xss_server}' if blind_xss_server else ''
 	cmd += f' --delay {delay}' if delay else ''
 	cmd += f' --timeout {timeout}' if timeout else ''
-	formatted_headers = ' '.join(f'-H "{header}"' for header in custom_headers)
+	formatted_headers = ' '.join(f' -H "{header}"' for header in custom_headers)
 	if formatted_headers:
 		cmd += formatted_headers
 	cmd += f' --user-agent {user_agent}' if user_agent else ''
 	cmd += f' --worker {threads}' if threads else ''
+	cmd += f' --custom-payload {dalfox_custom_payload} --only-custom-payload'
 	cmd += f' --format json'
 
 	results = []
@@ -2703,7 +2709,7 @@ def crlfuzz_scan(self, urls=[], ctx={}, description=None):
 	cmd = 'crlfuzz -s'
 	cmd += f' -l {input_path}'
 	cmd += f' -x {proxy}' if proxy else ''
-	formatted_headers = ' '.join(f'-H "{header}"' for header in custom_headers)
+	formatted_headers = ' '.join(f' -H "{header}"' for header in custom_headers)
 	if formatted_headers:
 		cmd += formatted_headers
 	cmd += f' -o {output_path}'
@@ -2904,7 +2910,7 @@ def http_crawl(
 	cmd += f' -cl -ct -rt -location -td -websocket -cname -asn -cdn -probe -random-agent'
 	cmd += f' -t {threads}' if threads > 0 else ''
 	cmd += f' --http-proxy {proxy}' if proxy else ''
-	formatted_headers = ' '.join(f'-H "{header}"' for header in custom_headers)
+	formatted_headers = ' '.join(f' -H "{header}"' for header in custom_headers)
 	if formatted_headers:
 		cmd += formatted_headers
 	cmd += f' -json'

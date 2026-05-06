@@ -1845,7 +1845,8 @@ def fetch_url(self, urls=[], ctx={}, description=None):
 	custom_header = self.yaml_configuration.get(CUSTOM_HEADER)
 	if custom_header:
 		custom_headers.append(custom_header)
-	exclude_subdomains = config.get(EXCLUDED_SUBDOMAINS, False)
+	# Offsec: exclude subdomains by default.
+	exclude_subdomains = config.get(EXCLUDED_SUBDOMAINS, True)
 
 	# Get URLs to scan and save to input file
 	if urls:
@@ -1969,6 +1970,10 @@ def fetch_url(self, urls=[], ctx={}, description=None):
 	# if exclude_paths is found, then remove urls matching those paths
 	if self.excluded_paths:
 		all_urls = exclude_urls_by_patterns(self.excluded_paths, all_urls)
+
+	# [Offsec] Exclude Subdomains That Were Found:
+	if exclude_subdomains:
+		all_urls = [url for url in all_urls if urls[0] in url] 
 
 	# Write result to output path
 	with open(self.output_path, 'w') as f:

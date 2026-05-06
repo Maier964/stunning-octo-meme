@@ -304,6 +304,8 @@ def get_http_urls(
 	url_filter = ctx.get('url_filter', '')
 	domain = Domain.objects.filter(pk=domain_id).first()
 	scan = ScanHistory.objects.filter(pk=scan_id).first()
+	# [Offsec code]
+	http_url = Subdomain.objects.filter(target_domain=domain_id, name=domain.name).first().http_url 
 
 	query = EndPoint.objects
 	if domain:
@@ -312,8 +314,8 @@ def get_http_urls(
 		query = query.filter(scan_history=scan)
 	if subdomain_id:
 		query = query.filter(subdomain__id=subdomain_id)
-	elif exclude_subdomains and domain:
-		query = query.filter(http_url=domain.http_url)
+	elif exclude_subdomains and domain and http_url:
+		query = query.filter(http_url=http_url)
 	if get_only_default_urls:
 		query = query.filter(is_default=True)
 
